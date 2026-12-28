@@ -1,0 +1,4 @@
+* text=auto eol=lf
+/vendor/hermes-plugin.js -text
+/LICENSE -text
+*.png -text

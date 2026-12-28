@@ -1,0 +1,7 @@
+id = "agentic-workflow-hq-opencode"
+name = "Agentic Workflow HQ"
+version = "0.1.2"
+contract = "1.22"
+entry = "init.js"
+description = "Local OpenCode office, real Kanban and Agentic Brain"
+capabilities = ["embeds"]

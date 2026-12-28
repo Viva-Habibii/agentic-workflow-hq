@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Codex HQ</title>
+<style>body{font:14px/1.5 system-ui;margin:0;background:#171e1a;color:#f5f4ee}main{padding:18px}h1{font-size:20px;margin:0 0 4px}p{color:#bccdc1;margin:4px 0 12px}button{padding:6px 10px;border:1px solid #82998b;border-radius:8px;background:#28372f;color:#fff}ul{padding:0;list-style:none}li{padding:8px 0;border-bottom:1px solid #394940}small{color:#c6d1c8}.status{color:#aeccaf;margin-right:8px}</style></head>
+<body><main><h1>Agentic Workflow HQ</h1><p>Codex local status · owner-approved metadata</p><button id="refresh" type="button" disabled>Refresh</button><p id="hint" role="status">Waiting for the host…</p><ul id="rows"></ul><small>Full animated office, local Kanban and owner controls are in the packaged Companion. No permanent Codex sidebar is claimed.</small></main>
+<script>
+const button=document.getElementById("refresh"),hint=document.getElementById("hint"),rows=document.getElementById("rows");
+let hostOrigin=null,seq=0,ready=false;const pending=new Map();
+const notify=(method,params)=>parent.postMessage({jsonrpc:"2.0",method,params},hostOrigin&&hostOrigin!=="null"?hostOrigin:"*");
+function rpc(method,params){const id=++seq;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pending.delete(id);reject(Error("Host unavailable"));},5000);pending.set(id,{resolve,reject,timer,method});parent.postMessage({jsonrpc:"2.0",id,method,params},hostOrigin&&hostOrigin!=="null"?hostOrigin:"*");});}
+function render(data){
+  rows.replaceChildren();hint.textContent=data?.message||"No summary provided.";
+  for(const d of (Array.isArray(data?.desks)?data.desks:[]).slice(0,32)){const li=document.createElement("li"),status=document.createElement("strong");status.className="status";status.textContent=d.status+" · ";li.append(status,document.createTextNode(d.name+" — "+d.activity));rows.append(li);}
+  const height=Math.min(420,Math.ceil(document.documentElement.scrollHeight));if(ready)notify("ui/notifications/size-changed",{height});
+}
+addEventListener("message",event=>{
+  if(event.source!==parent||(hostOrigin!==null&&event.origin!==hostOrigin)||event.data?.jsonrpc!=="2.0")return;
+  const d=event.data,item=pending.get(d.id);
+  if(item){if(item.method==="ui/initialize"&&!d.error)hostOrigin=event.origin;pending.delete(d.id);clearTimeout(item.timer);if(d.error)item.reject(Error("Host refused request"));else item.resolve(d.result);return;}
+  if(ready&&d.method==="ui/notifications/tool-result")render(d.params?.structuredContent);
+});
+button.addEventListener("click",async()=>{button.disabled=true;try{const r=await rpc("tools/call",{name:"hq_overview",arguments:{}});render(r.structuredContent);}catch{rows.replaceChildren();hint.textContent="Refresh unavailable.";}finally{button.disabled=false;}});
+if(parent!==window)rpc("ui/initialize",{appInfo:{name:"agentic-hq-codex",version:"0.1.0"},appCapabilities:{},protocolVersion:"2026-01-26"}).then(()=>{ready=true;notify("ui/notifications/initialized",{});button.disabled=false;hint.textContent="No summary yet. Refresh if not provided.";}).catch(()=>{hint.textContent="This host does not expose the MCP Apps bridge.";});
+</script></body></html>

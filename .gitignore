@@ -1,0 +1,32 @@
+# Python caches
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Personal dev files: these hold local paths and must never be published
+.claude/
+pypath.txt
+.env
+*.local.*
+
+# Reviews, reports and recovery copies stay on this computer
+REVIEW*.md
+REMEDIATION-REPORT*.md
+.recovery/
+
+# Old copies and backups
+plugin.v1.js
+*.bak*
+agentic-workflow-hq-backups/
+
+# Hermes data must never end up here
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini

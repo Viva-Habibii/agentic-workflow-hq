@@ -1,0 +1,29 @@
+name: agentic-workflow-hq
+label: Agentic Workflow Headquarters
+version: 1.0.0
+description: >-
+  Agentic Workflow Headquarters. A live office for Hermes Desktop. Click a desk to see that agent's screen, where it is in
+  the job, and tokens per round. Reads source Hermes data read-only. Optional Agentic Brain records only after consent into its own plugin data, and optional owner-granted Markdown exports. Known kinds of secrets are masked, best effort.
+  Names, email addresses and phone numbers are not masked.
+  Agents can be added and set up from the office, through Hermes itself and only when you press the button.
+kind: standalone
+requires_hermes: ">=1.0.8"
+platforms: [linux, macos, windows]
+config_schema:
+  show_agents:
+    type: str
+    label: Other agents to show
+    description: >-
+      Your main agent's office shows only itself until you name others here. Profile names with commas between them, or
+      all, which shows every agent. They are shown as a summary, except those you also name in the setting below. Everyone who can use your main agent in Hermes can then see a summary of
+      those agents' work in Agentic Workflow Headquarters. A summary holds the agent's name, status, model, token counts, times,
+      the names of the tools it used, and how many steps, chats and tasks it has. It holds no chat or task titles.
+    default: ""
+  full_transcripts:
+    type: str
+    label: Agents whose full text can be read
+    description: >-
+      Other agents are shown as a summary. Name those whose titles, messages, commands and notes can be read too, with commas between
+      them. Explicit names only: all does not work here, on purpose. Only agents that are shown count. Remove a name when you
+      retire that agent, since a new agent with the same name would get its full text.
+    default: ""

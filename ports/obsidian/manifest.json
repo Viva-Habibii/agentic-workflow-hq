@@ -1,0 +1,9 @@
+{
+  "id": "agentic-workflow-hq-obsidian",
+  "name": "Agentic Workflow Headquarters",
+  "version": "0.1.1",
+  "minAppVersion": "1.8.0",
+  "description": "Independent local-first office, audited Kanban, arcade and Agentic Brain for Obsidian.",
+  "author": "Viva-Habibii",
+  "isDesktopOnly": true
+}

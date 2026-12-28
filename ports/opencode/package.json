@@ -1,0 +1,21 @@
+{
+  "name": "agentic-workflow-hq-opencode",
+  "version": "0.1.2",
+  "type": "module",
+  "description": "Local animated office, durable Kanban, and Agentic Brain for OpenCode",
+  "license": "MIT",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "exports": {
+    ".": "./src/index.js",
+    "./server": "./src/index.js",
+    "./tui": "./src/tui.js",
+    "./gui-experimental": "./gui/plugin.toml",
+    "./rpc": "./src/rpc.js"
+  },
+  "bin": {"opencode-agentic-hq": "./src/cli.mjs"},
+  "files": ["docs", "src", "gui", "public", "vendor", "LICENSE", "README.md", "HANDBACK.md"],
+  "peerDependencies": { "@opencode/plugin": "*" },
+  "peerDependenciesMeta": { "@opencode/plugin": { "optional": true } },
+  "scripts": {"test": "node --test tests/*.test.mjs"}
+}

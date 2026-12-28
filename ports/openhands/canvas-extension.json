@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "name": "agentic-workflow-hq-openhands",
+  "display_name": "Agentic Workflow HQ",
+  "version": "0.1.4",
+  "description": "An animated office, local Kanban and Agentic Brain for OpenHands Agent Canvas.",
+  "icon": "icon.svg",
+  "entrypoint": "extension.js",
+  "contributes": {
+    "pages": [
+      {
+        "id": "headquarters",
+        "title": "Agentic Workflow Headquarters",
+        "path": "/hq",
+        "nav_label": "Workflow HQ"
+      }
+    ]
+  }
+}

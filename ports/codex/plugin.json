@@ -1,0 +1,30 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "agentic-workflow-hq-codex",
+  "version": "0.1.1",
+  "description": "A standalone, local-first Codex office with scoped agent status and owner-confirmed Agentic Brain.",
+  "license": "MIT",
+  "keywords": [
+    "codex",
+    "agents",
+    "office",
+    "knowledge"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Agentic Workflow HQ for Codex",
+        "shortDescription": "Your Codex office and locally recorded completed work.",
+        "longDescription": "Inspect explicitly shared local Codex activity and search owner-approved knowledge. The full animated office and owner controls run in the packaged local companion.",
+        "developerName": "Viva-Habibii",
+        "category": "Productivity",
+        "capabilities": [
+          "Read"
+        ],
+        "brandColor": "#7C9B85",
+        "composerIcon": "./assets/logo.png",
+        "logo": "./assets/logo.png"
+      }
+    }
+  }
+}

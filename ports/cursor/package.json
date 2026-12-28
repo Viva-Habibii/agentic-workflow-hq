@@ -1,0 +1,63 @@
+{
+  "name": "agentic-workflow-hq-cursor",
+  "displayName": "Agentic Workflow Headquarters for Cursor",
+  "description": "An independent Cursor office, local Kanban and Agentic Brain.",
+  "version": "0.1.4",
+  "publisher": "agentic-workflow-hq",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0",
+    "node": ">=20"
+  },
+  "main": "./src/extension.cjs",
+  "extensionKind": [
+    "ui"
+  ],
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onCommand:agenticHqCursor.open",
+    "onCommand:agenticHqCursor.board",
+    "onCommand:agenticHqCursor.brain",
+    "onCommand:agenticHqCursor.observation",
+    "onCommand:agenticHqCursor.ownerLockPath"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "agenticHqCursor.open",
+        "title": "Agentic HQ Cursor: Open Office"
+      },
+      {
+        "command": "agenticHqCursor.board",
+        "title": "Agentic HQ Cursor: Open Kanban"
+      },
+      {
+        "command": "agenticHqCursor.brain",
+        "title": "Agentic HQ Cursor: Open Agentic Brain"
+      },
+      {
+        "command": "agenticHqCursor.observation",
+        "title": "Agentic HQ Cursor: Configure Session Observation"
+      },
+      {
+        "command": "agenticHqCursor.ownerLockPath",
+        "title": "Agentic HQ Cursor: Copy Owner Lock Path"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node scripts/derive.cjs",
+    "test": "node --test test/core.test.cjs test/host.test.cjs test/sol-boundaries.test.cjs test/claude-review.test.cjs",
+    "package": "node scripts/package.cjs"
+  }
+}

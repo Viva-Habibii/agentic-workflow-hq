@@ -1,0 +1,62 @@
+{
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "agentic-workflow-hq",
+  "name": "Agentic Workflow Headquarters for Orca",
+  "version": "0.1.2",
+  "description": "Animated office, workspace Kanban and Agentic Brain for Orca Desktop.",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "pluginApi": 1,
+  "main": "src/main.mjs",
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "storage:own"
+    }
+  ],
+  "contributes": {
+    "panels": [
+      {
+        "id": "hq",
+        "title": "Agentic HQ",
+        "icon": "agent",
+        "entry": "ui/index.html",
+        "ui": "html"
+      }
+    ],
+    "customEditors": [
+      {
+        "id": "hq-office",
+        "title": "Agentic HQ Office",
+        "extensions": [
+          ".hq-office"
+        ],
+        "entry": "ui/index.html",
+        "frame": "isolated"
+      }
+    ],
+    "newFiles": [
+      {
+        "id": "hq-office",
+        "title": "New Agentic HQ Office",
+        "extension": ".hq-office"
+      }
+    ],
+    "commands": [
+      {
+        "id": "hq-native-workspace-board",
+        "title": "Open Orca’s Workspace Board (separate from HQ)",
+        "when": "workspace",
+        "action": "workspace.openBoard"
+      }
+    ]
+  }
+}

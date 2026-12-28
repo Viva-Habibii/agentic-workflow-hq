@@ -1,0 +1,15 @@
+{
+  "name": "agentic-workflow-hq-codex",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "description": "Offline-first Codex office and owner-confirmed Agentic Brain",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "office": "node src/cli.mjs office",
+    "demo": "node src/cli.mjs demo"
+  }
+}

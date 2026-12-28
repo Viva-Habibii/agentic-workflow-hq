@@ -1,0 +1,5 @@
+/.ahq/
+/node_modules/
+/.env
+/evidence/_work/
+*.log

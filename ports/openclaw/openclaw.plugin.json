@@ -1,0 +1,31 @@
+{
+  "id": "agentic-workflow-hq-openclaw",
+  "name": "Agentic Workflow Headquarters",
+  "version": "1.0.3",
+  "description": "Native animated office, Workflow insights, and private local fallback Kanban.",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "uiCapabilities": [
+    "page",
+    "navigation"
+  ],
+  "contracts": {
+    "tools": [
+      "agentic_hq_brain_search"
+    ]
+  },
+  "toolMetadata": {
+    "agentic_hq_brain_search": {
+      "optional": true
+    }
+  },
+  "controlUi": {
+    "entry": "dist/control-ui/8d4b7e58dcb3d7e44f34/index.js"
+  },
+  "activation": {
+    "onStartup": true
+  }
+}

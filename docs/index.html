@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A visual office for your Hermes agent team. See who's working, needs help, or is taking a break.">
+<title>Agentic Workflow Headquarters</title>
+<link rel="icon" href="assets/logo.png">
+<script>document.documentElement.classList.add('js')</script>
+<script type="importmap">{"imports":{"@hermes/plugin-sdk":"./assets/office/stubs/plugin-sdk.js","react/jsx-runtime":"./assets/office/stubs/jsx-runtime.js","react":"./assets/office/stubs/react.js"}}</script>
+<style>
+/* Colours come from the product's own interface, so the page and the office read as one surface. */
+:root{color-scheme:dark;--room:#292725;--bar:#393530;--plate:#272b28;--text:#ece8df;--soft:#c9c1b3;--rule:#d9ba943b;--lamp:#e1c18a;--working:#4ade80;--help:#fb7185;--break:#fbbf24;--away:#94a3b8;--glide:cubic-bezier(.22,.8,.24,1);--head:64px;--top:64px}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--room);color:var(--text);font:17px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit;text-underline-offset:.2em}
+:is(a,button,input,video,[tabindex="-1"]):focus-visible{outline:3px solid var(--lamp);outline-offset:3px}
+h2{font-size:28px;line-height:1.15;letter-spacing:-.02em;margin:0 0 12px}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:600;text-wrap:balance}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:fixed;left:16px;top:-80px;z-index:9;background:var(--lamp);color:#211f1d;padding:12px 18px;border-radius:9px;font-weight:600}
+.skip:focus{top:10px}
+.btn{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:0 16px;border-radius:9px;border:1px solid #ffffff33;background:#35312e;color:var(--text);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.btn:hover,.btn[aria-pressed=true]{background:#5a5044}
+.btn.main{background:var(--lamp);color:#211f1d;border-color:var(--lamp)}
+.btn.main:hover{background:#f0d6a6}
+.link{display:inline-flex;align-items:center;min-height:44px}
+
+/* Header */
+.bar{position:fixed;inset:0 0 auto;z-index:6;min-height:var(--head);padding:0 24px;display:flex;gap:16px;align-items:center;background:var(--bar);border-bottom:1px solid var(--rule)}
+.brand{display:flex;gap:10px;align-items:center;min-height:44px;margin-right:auto;text-decoration:none;font-size:16px;font-weight:700;line-height:1.15}
+.brand img{width:48px;height:48px;object-fit:contain;flex:none}
+.links{order:2;display:flex;gap:6px}
+.links a{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;text-decoration:none;font-size:15px}
+.links a:hover{text-decoration:underline}
+.key{order:1;display:flex;gap:8px;visibility:hidden}
+.live:not(.past) .key{visibility:visible}
+.key button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:8px;align-items:center;min-height:44px;padding:0 14px;border:1px solid #ffffff26;border-radius:22px;font-size:14px;background:#ffffff08;white-space:nowrap}
+.key button:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+.key button[aria-pressed=true]{background:var(--text);color:#211f1d}
+.key i,.dot{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
+.key b{font-variant-numeric:tabular-nums}
+[data-s=working]{--c:var(--working)}[data-s=blocked]{--c:var(--help)}[data-s=idle]{--c:var(--break)}[data-s=away]{--c:var(--away)}
+
+/* The office: sticky, with the story scrolling over it */
+.floor{position:relative;padding-top:var(--top)}
+.window{position:sticky;top:var(--top);height:calc(100svh - var(--top));overflow:hidden}
+#office,.poster{position:absolute;inset:0}
+.poster{z-index:2;transition:opacity .2s linear,visibility 0s .2s}
+.poster img{display:block;width:100%;height:100%;object-fit:cover;object-position:54% 44.5%}
+.live .poster{opacity:0;visibility:hidden}
+#office .ohq-top,#office .ohq-zoom{display:none}
+#office .ohq-stage{position:absolute;left:0;top:0;flex:none;width:var(--sw,100%);height:var(--sh,100%);background:none;touch-action:pan-y;cursor:default;transform-origin:0 0;transition:transform .54s var(--glide)}
+#office .ohq-stage:not(:has(.ohq-game))::after{display:none}
+#office .ohq-stage:has(.ohq-game){touch-action:none;transform:none!important;width:100%;height:100%}
+#office .ohq-tag{pointer-events:auto;cursor:pointer;transition:opacity .2s linear}
+#office[data-show] .ohq-tag:not(.match){opacity:.18}
+#office :is(.ohq-desk,.ohq-pong,.ohq-pinball):focus-visible{outline:3px solid var(--lamp);outline-offset:4px}
+#office.held *,#office.held{animation-play-state:paused!important}
+#office .ohq-veil{position:fixed;inset:var(--head) 0 0}
+#office .ohq-pc .ohq-col:first-child>p.ohq-muted{font-size:11px;line-height:1.35}
+
+#office .ohq-pc .ohq-bar{flex-wrap:wrap;min-width:0}
+#office .ohq-pc .ohq-bar .grow{min-width:160px}
+#office .ohq-pc .ohq-bar select{max-width:122px}
+#office .ohq-pc .ohq-bar .ohq-note{max-width:240px}
+#office .ohq-pc .ohq-help-banner{border-left-color:#e6ad70}
+#office .ohq-pc .ohq-col.ohq-term>h2{font-size:12px}
+/* Narrow displays keep the recreated screen first, followed by the same native details.
+   All three panels remain in one accessible scroll area. */
+@media(max-width:900px){
+ #office .ohq-pc .ohq-cols{display:flex;flex-direction:column;overflow:auto}
+ #office .ohq-pc .ohq-cols>.ohq-col{flex:none}
+ #office .ohq-pc .ohq-cols>.ohq-term{order:-1}
+}
+
+@media(max-width:760px){
+ #office .ohq-pc .ohq-bar{gap:5px}
+ #office .ohq-pc .ohq-bar .grow{flex:1 1 calc(100% - 100px);font-size:12px}
+ #office .ohq-pc .ohq-bar :is(button,select){font-size:11px;min-width:0;padding:4px 7px;max-width:100%}
+}
+
+#office .ohq-alert{left:auto;right:20px;bottom:84px}
+
+#office .ohq-hover{bottom:84px;right:20px}
+.floor:has(.ohq-pc,.ohq-game) .window{z-index:5}
+.floor:has(.ohq-pc,.ohq-game) .pause{display:none}
+.corner{position:absolute;right:20px;bottom:20px;z-index:4}
+.held-page #office .ohq-stage,.first #office .ohq-stage{transition:none}
+
+.track{position:relative;z-index:3;margin-top:calc(var(--top) - 100svh);pointer-events:none}
+.track>*>*{pointer-events:auto}
+.hero{min-height:calc(100svh - var(--top));display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:0 0 36px 40px}
+h1{font-size:clamp(2.5rem,4.3vw,4.5rem);line-height:1;letter-spacing:-.03em;margin:0 0 14px}
+.hero p{margin:0 0 18px;max-width:39ch;color:var(--soft);font-size:16px}
+.hero .note{font-size:14px;margin:14px 0 0}
+.acts{display:flex;gap:10px}
+.beat{min-height:100svh;display:flex;align-items:center;padding-left:40px}
+.plate{width:min(400px,100%);background:#272b28f5;border:1px solid var(--c,#e9e3d354);border-radius:14px;padding:22px 24px 24px}
+.plate h2{display:flex;align-items:center;gap:12px;margin:0 0 8px}
+.plate .dot{width:14px;height:14px}
+.plate p{margin:0 0 14px}
+.plate p:last-child{margin:0}
+html:not(.live) [data-live]{display:none!important}
+
+/* After the office */
+.more{max-width:1180px;margin:auto;padding:0 40px}
+.more>section{border-top:1px solid var(--rule);padding:60px 0;scroll-margin-top:var(--head)}
+.more>section:first-child{border-top:0}
+.controls{margin:24px 0 0}
+.controls>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px 32px;padding:16px 0;border-bottom:1px solid var(--rule)}
+.controls>div:first-child{border-top:1px solid var(--rule)}
+.controls dt{font-weight:650}
+.controls dd{margin:0;color:var(--soft)}
+.lead{color:var(--soft);max-width:60ch;margin:0 0 28px}
+.brain h2{max-width:26ch}
+.split{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:40px;align-items:start}
+.split figure{grid-column:1;grid-row:1;margin:0}
+.split>div{grid-column:2;grid-row:1}
+.split video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#1d1f1d;border-radius:14px}
+figcaption{margin-top:10px;font-size:15px;color:var(--soft)}
+.split ol{margin:0 0 20px;padding-left:1.3em}
+.split li{margin-bottom:12px;padding-left:4px}
+
+.setup{max-width:760px}
+.systems{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.check{background:var(--plate);border:1px solid #e9e3d354;border-radius:14px;padding:20px 24px}
+.progress p{margin:0 0 8px;font-weight:650;font-variant-numeric:tabular-nums}
+.meter{height:5px;border-radius:3px;background:#ffffff1f;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--working);transform:scaleX(0);transform-origin:left;transition:transform .2s ease-out}
+.check ol{list-style:none;margin:8px 0 0;padding:0}
+.check li{padding:12px 0;border-top:1px solid var(--rule)}
+.check li:first-child{border-top:0}
+.check label{display:flex;gap:14px;align-items:center;min-height:44px;font-weight:650;cursor:pointer}
+.check input{width:22px;height:22px;margin:0;accent-color:var(--working);flex:none;cursor:pointer}
+.check li>div{padding-left:36px;color:var(--soft)}
+.check li>div p{margin:4px 0 10px}
+.cmd{display:flex;gap:8px;align-items:flex-start;margin-bottom:10px}
+.cmd code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;background:#1d1f1d;color:var(--text);border-radius:9px;padding:10px 14px;font-size:14px;line-height:24px}
+.cmd .btn{flex:none;min-width:84px}
+html:not(.js) .needs-js{display:none!important}
+
+.dir{list-style:none;margin:24px 0 12px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:0 56px}
+.dir li{display:flex;align-items:baseline;gap:10px;padding:11px 0}
+.dir li::before{content:"";order:1;flex:1;min-width:24px;border-bottom:2px dotted #d9ba9466}
+.dir strong{order:0;font-weight:600}
+.dir span{order:2;max-width:24ch;color:var(--soft);text-align:right}
+
+.closing{display:flex;gap:56px;align-items:center}
+.closing img{width:320px;height:auto;flex:none}
+.closing p{color:var(--soft);max-width:44ch;margin:0 0 20px}
+.closing .acts{flex-wrap:wrap}
+footer{border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;align-items:center;padding:20px 0 32px;font-size:15px}
+footer span:last-child{display:flex;gap:24px}
+
+@media(min-width:761px) and (max-width:1023px){
+ .brand span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .links .to-install{display:none}
+ .bar{padding:0 16px;gap:10px}
+ .key{gap:6px}.key button{padding:0 11px;gap:6px}
+}
+@media(max-width:760px){
+ :root{--head:56px;--top:56px}
+ html.js:not(.dead){--top:112px}
+ .bar{flex-wrap:wrap;align-content:flex-start;gap:0 12px;padding:0 16px;min-height:0}
+ .brand{height:56px;flex:1;min-width:0;font-size:15px;gap:8px}
+ .brand img{width:42px;height:42px}
+ .links{order:1;height:56px;align-items:center}
+ .links .to-install{display:none}
+ .key{order:2;flex:0 0 100%;gap:6px;padding:0 0 7px;height:55px}
+ html.past .key,html.dead .key,html:not(.js) .key{display:none}
+ .key button{flex:1;min-width:0;min-height:48px;padding:0;font-size:13px;gap:0 6px;border-radius:10px;flex-wrap:wrap;justify-content:center;align-content:center;line-height:1.25}
+ .key b{order:-1}.key i{order:-2}.key span{flex-basis:100%;text-align:center}
+ .window{height:46svh;z-index:4}
+ .poster img{object-position:center}
+ #office .ohq-veil{inset:var(--top) 0 0;padding:6px}  /* below the status row, or Close hides under it */
+ #office .ohq-alert{display:none!important}
+ #office:has(.ohq-game){position:fixed;inset:var(--top) 0 0}
+ .corner{right:10px;bottom:10px}
+ .track{margin-top:0;background:var(--room)}
+ .hero{min-height:0;padding:20px 16px 48px}
+ .hero p{max-width:none}
+ .beat{min-height:74svh;align-items:flex-start;padding:24px 16px}
+ .more{padding:0 16px}
+ .more>section{padding:36px 0}
+ .controls>div,.split,.dir{grid-template-columns:minmax(0,1fr)}
+ .split{gap:24px}
+ .split figure{grid-column:1;grid-row:2}
+ .split>div{grid-column:1;grid-row:1}
+ .check{padding:16px}
+ .check li>div{padding-left:0}
+ .cmd{flex-wrap:wrap}
+ .cmd code{flex-basis:100%}
+ .closing{flex-direction:column;align-items:flex-start;gap:24px}
+ .closing img{width:220px}
+}
+@media(prefers-reduced-motion:reduce){
+ #office .ohq-stage,#office .ohq-tag,.meter i,.poster{transition:none}
+}
+
+/* A continuous field guide: four readings, one office, two controls. */
+.tour-shell{padding:clamp(24px,6vh,64px) 0 clamp(26px,6vh,66px) clamp(18px,2.8vw,40px);pointer-events:none}
+.fieldguide{width:clamp(320px,32vw,450px);max-width:calc(100% - 24px);background:#222421f7;color:var(--text);border:1px solid #a99d8154;border-radius:16px;box-shadow:0 12px 36px #13151238;overflow:hidden;pointer-events:auto}
+.guide-heading,.try-head{padding:24px 26px 14px}
+.rubric{display:flex;gap:9px;align-items:center;font:650 10.5px/1.3 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.13em;font-variant-numeric:tabular-nums;color:var(--lamp);margin:0 0 9px}
+.guide-rule{width:20px;height:1px;background:var(--lamp)}
+.guide-heading h2,.try-head h2{font-size:clamp(30px,2.8vw,42px);line-height:1.04;margin:0 0 8px}
+.guide-heading>p:last-child,.tour-row p{color:#d0cbbf;font-size:15px;line-height:1.45;margin:0}
+.signal-list{position:relative;margin:4px 22px 12px}
+.signal-list:before{content:"";position:absolute;top:24px;bottom:25px;width:1px;left:11px;background:#716f60}
+.tour-row{position:relative;display:grid;grid-template-columns:24px 1fr;gap:13px;padding:16px 0 18px;scroll-margin-top:110px}
+.tour-row+.tour-row .row-body:before{content:"";position:absolute;top:0;left:37px;right:0;height:1px;background:#ddd5b724}
+.rail-mark{box-sizing:content-box;z-index:1;justify-self:center;width:8px;height:8px;margin-top:4px;background:var(--c);border:4px solid #222421;border-radius:100%;transition:box-shadow .18s ease}
+.tour-row.current .rail-mark{box-shadow:0 0 0 1px var(--c),0 0 10px color-mix(in srgb,var(--c) 23%,transparent)}
+.tour-row .rubric{color:var(--c);font-size:10px;margin:1px 0 0}
+.state-kicker{color:#b5b5a3}
+.tour-row h3{font:600 24px/1.2 Georgia,serif;letter-spacing:-.022em;margin:4px 0 5px}
+.tour-pick,.tour-link{border:0;color:inherit;background:transparent;text-align:left;cursor:pointer}
+.tour-pick{font:inherit;min-height:44px;padding:0;display:inline-flex;align-items:center;gap:5px}
+.tour-row h3:has(.tour-pick){margin:0}
+.pick-arrow{font:18px system-ui,sans-serif;color:var(--c);opacity:0;transform:translateX(-4px);transition:opacity .18s,transform .18s}
+.tour-row.current .pick-arrow,.tour-pick:is(:hover,:focus-visible) .pick-arrow{opacity:1;transform:none}
+.live .fallback-label{display:none}
+.tour-link{min-height:44px;color:var(--lamp);font:600 14px system-ui,sans-serif;padding:0}
+.tour-link span{padding-left:4px}
+.try-floor{border-top:1px solid #bcb49145;background:#302f29}
+.try-head{padding-bottom:4px}
+.try-head h2{font-size:28px}
+/* One action, directly tied to the same fictional Kanban task. */
+.terminal-floor{background:linear-gradient(150deg,#3b3329,#262a25 72%);border-top:1px solid #d4b78560}
+.terminal-content{padding:0 21px 22px}
+.terminal-content p{color:var(--soft);font-size:14px;line-height:1.45;margin:0 0 15px}
+.terminal-id{display:inline-block;margin-bottom:8px;padding:3px 7px;border:1px solid #d4b78570;border-radius:5px;color:#f2d7a4;font:650 11px/1.25 system-ui;letter-spacing:.065em}
+.terminal-content .btn{width:100%;padding:8px 11px;text-align:center}
+.terminal-content .btn span{padding-left:6px}
+.terminal-floor:has(.desk-walkthrough){position:relative}
+.fieldguide:has(.desk-walkthrough){overflow:visible}
+.desk-walkthrough{margin:2px 19px 20px;isolation:isolate}
+.walkthrough-surface{position:relative;border:1px solid #e9d0a66b;background:#191e1a;border-radius:14px;box-shadow:0 12px 38px #10131066}
+.walkthrough-surface:before{content:"";position:absolute;inset:-11px;z-index:-1;border-radius:24px;background:radial-gradient(ellipse,#bda38144,transparent 76%);filter:blur(10px);pointer-events:none}
+.walkthrough-surface video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;border-radius:13px;background:#191e1a}
+.desk-walkthrough .walkthrough-surface,.desk-walkthrough figcaption{opacity:var(--walk-alpha,1);transition:opacity .4s var(--glide)}
+.desk-walkthrough:is(:hover,:focus-within,.playing) .walkthrough-surface,.desk-walkthrough:is(:hover,:focus-within,.playing) figcaption{opacity:1}
+.desk-walkthrough figcaption{font-size:13px;color:var(--soft);margin-top:7px}
+@media(min-width:1100px){
+ .desk-walkthrough{position:absolute;left:calc(100% + 30px);top:50%;transform:translateY(-50%);width:min(34vw,520px);margin:0}
+}
+@media(min-width:761px) and (max-width:1099px){
+ .terminal-floor:has(.desk-walkthrough){width:clamp(300px,43vw,405px);border:1px solid #d4b78560;border-radius:0 0 16px 16px}
+}
+@media(prefers-reduced-motion:reduce){
+ .desk-walkthrough .walkthrough-surface,.desk-walkthrough figcaption{opacity:1;transition:none}
+}
+
+@media(max-width:760px){
+ .tour-shell{padding:12px 14px 38px}
+ .fieldguide{max-width:100%;width:100%;margin:auto}
+ .guide-heading,.try-head{padding-left:19px;padding-right:19px}
+ .signal-list{margin-left:14px;margin-right:18px}
+ .tour-row{padding-top:11px;padding-bottom:14px}
+ .terminal-content{padding-left:19px;padding-right:19px}
+ .hero{padding-bottom:16px}
+}
+@media(prefers-reduced-motion:reduce){.pick-arrow,.rail-mark{transition:none}}
+
+
+/* A guided, desk-anchored camera tour. The stage and its story use the same glide. */
+.fieldguide{width:clamp(250px,23vw,326px)}
+.guide-heading{padding:20px 22px 14px}
+.guide-heading h2{font-size:clamp(28px,2.7vw,39px)}
+.signal-list{margin:2px 16px 6px}
+.tour-row{padding:8px 0 11px}
+.live .tour-row{min-height:clamp(150px,19svh,180px);align-content:center}
+.tour-row h3{font-size:21px}
+.tour-row p{font-size:13px}
+.tour-row.current{background:linear-gradient(90deg,transparent 7%,#e0c28b0e 14%,transparent)}
+.tour-row.current h3{color:#fff4df}
+.desk-story{position:absolute;z-index:3;left:0;top:0;width:clamp(232px,23vw,320px);max-width:calc(100% - 24px);transform:translate(var(--sx,0px),var(--sy,0px)) scale(var(--ss,1));transform-origin:50% 100%;transition:transform .54s var(--glide),opacity .22s linear;opacity:0;pointer-events:none}
+.desk-story.on{opacity:1}
+.story-body{border:1px solid #e7d4ab75;background:linear-gradient(150deg,#242a27f7,#1a201eee);box-shadow:0 18px 44px #0e100e75;border-radius:15px;padding:17px 19px 16px}
+.story-rule{position:absolute;left:var(--line-x,50%);top:var(--line-y,100%);width:var(--line-length,0px);height:1px;transform:rotate(var(--line-angle,0rad));transform-origin:left center;background:linear-gradient(90deg,#f1d79788,#f1d79738);box-shadow:0 0 8px #dbaa6a77;pointer-events:none}
+.story-kicker{display:flex;justify-content:space-between;align-items:center;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#e0c28b}
+.story-status{display:flex;gap:6px;align-items:center;color:var(--c);font-weight:650}
+.story-status i{width:7px;height:7px;border-radius:50%;background:var(--c);box-shadow:0 0 8px color-mix(in srgb,var(--c) 55%,transparent)}
+.story-name{margin:9px 0 0;font-size:clamp(25px,2.5vw,36px)}
+.story-task{font-weight:650;color:#e2ceaa;font-size:14px;margin:6px 0}
+.story-copy{font-size:14px;line-height:1.4;color:#c7c8bc;margin:0}
+.story-acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.story-acts button{pointer-events:auto;border:1px solid #e6d5ac40;background:#e9d3aa0c;font:600 12px system-ui;color:#f5e3bd;border-radius:7px;min-height:37px;padding:6px 10px;cursor:pointer}
+.story-acts button:hover{background:#e0c28b25}
+#office:not([data-beat=verifier]) .ohq-alert{display:none!important}
+#office[data-beat=verifier] .ohq-alert:not([hidden]){display:block!important}
+@media(max-width:760px){#office[data-beat=verifier] .ohq-alert{display:none!important}}
+
+.floor:has(.ohq-pc,.ohq-game) .desk-story{display:none!important}
+.workflow-story{padding:clamp(28px,5vw,80px) clamp(16px,4vw,64px);background:#212421;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);position:relative}
+.workflow-head{max-width:1500px;margin:auto;display:flex;justify-content:space-between;gap:30px;align-items:flex-end}
+.workflow-head h2{font-size:clamp(36px,4vw,60px);margin:0}
+.workflow-head>p{max-width:36ch;color:var(--soft);font-size:14px;margin:0}
+.flow-track{position:relative;max-width:1500px;margin:38px auto 0}
+.flow-rail{position:absolute;height:1px;left:5%;right:5%;top:9px;background:#796e58;transform-origin:left;transition:transform 1.6s var(--glide)}
+.js .flow-track:not(.lit) .flow-rail{transform:scaleX(.05)}
+.flow-track ol{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:0;margin:0;gap:12px;list-style:none}
+.flow-track li{position:relative;padding:30px 11px 14px;min-width:0;background:linear-gradient(180deg,transparent 15px,#eee9d509 15px);border-bottom:1px solid #82785e55}
+.flow-track li:before{content:'';position:absolute;left:15px;top:4px;width:10px;height:10px;border-radius:50%;background:#c5a76d;border:2px solid #292c25;box-shadow:0 0 0 1px #ceb075}
+.flow-track.lit li:before{animation:node-pulse .75s var(--glide) both;animation-delay:calc(var(--i)*.12s)}
+@keyframes node-pulse{50%{box-shadow:0 0 0 6px #d7b77435,0 0 16px #d7b77480}}
+.flow-track li:last-child{background:linear-gradient(180deg,transparent 15px,#e7c88e16 15px);border-color:#cda975}
+.flow-track li>span,.flow-track small{display:block;font-size:11px;font-weight:650;color:#dfc38c;letter-spacing:.015em}
+.flow-track strong{display:block;line-height:1.18;font-size:17px;margin:7px 0 8px}
+.flow-track small{color:#b5b6a7}
+.flow-track li p{color:#c6c3b7;font-size:13px;line-height:1.4;margin:7px 0 0}
+.workflow-note{max-width:1500px;margin:18px auto 0;color:#b9b6a7;font-size:13px}
+@media(max-width:980px) and (min-width:761px){.fieldguide{width:245px}.desk-story{width:235px}.story-body{padding:13px}}
+@media(max-width:760px){
+ .window{height:55svh}.window:has(.desk-story.on) .pause{top:9px;bottom:auto;right:9px;min-height:34px;font-size:12px;padding:0 10px}.fieldguide{width:100%;max-width:100%}.guide-heading h2 br{display:none}
+ .desk-story{width:245px;max-width:calc(100% - 20px)}
+ .story-body{padding:10px 12px}.story-name{font-size:24px;margin:4px 0 0}.story-task{margin:3px 0;font-size:12px}.story-copy{font-size:12px}.story-kicker{font-size:9px}.story-acts{margin-top:6px}.story-acts button{min-height:32px;font-size:11px}.tour-pick,.try-floor button{scroll-margin-top:calc(var(--top) + 55svh + 10px);scroll-margin-bottom:12px}
+}
+@media(max-width:960px){
+ .workflow-head{display:block}.workflow-head>p{margin-top:10px}.flow-track{margin-top:22px}.flow-track ol{grid-template-columns:1fr;gap:6px}.flow-rail{display:none}.flow-track li{padding:12px 12px 12px 36px;background:#eee9d509}.flow-track li:before{top:17px}.flow-track li:last-child{background:#e7c88e16}.flow-track strong{margin:3px 0}.flow-track li p{margin:4px 0}
+}
+@media(prefers-reduced-motion:reduce){.desk-story,.flow-rail{transition:none}.desk-story .story-body,.flow-track.lit li:before{animation:none!important}}
+.held-page .desk-story,.first .desk-story{transition:none}
+@media(max-width:360px){.hero h1{font-size:30px}}
+@media(max-width:360px){.hero{padding-top:12px}.hero h1{margin-bottom:10px}.hero p:not(.note){font-size:15px;line-height:1.35;margin-bottom:12px}}
+</style>
+</head>
+<body>
+<a class="skip" href="#around">Skip the office demonstration</a>
+<header class="bar">
+ <a class="brand" href="#top"><img src="assets/logo.png" alt=""><span>Agentic Workflow Headquarters</span></a>
+ <nav class="links" aria-label="Main navigation"><a class="to-install" href="#install">Install</a><a href="https://github.com/Viva-Habibii/agentic-workflow-hq">GitHub</a></nav>
+ <div class="key" role="group" aria-label="Show desks by status">
+  <button type="button" data-s="working" aria-pressed="false"><i></i><span>Working</span> <b></b></button>
+  <button type="button" data-s="blocked" aria-pressed="false"><i></i><span>Needs help</span> <b></b></button>
+  <button type="button" data-s="idle" aria-pressed="false"><i></i><span>On break</span> <b></b></button>
+  <button type="button" data-s="away" aria-pressed="false"><i></i><span>Away</span> <b></b></button>
+ </div>
+</header>
+
+<main>
+<div class="floor">
+ <div class="window">
+  <div id="office"></div>
+  <aside class="desk-story" data-live hidden aria-label="Selected demo desk" aria-live="polite">
+   <div class="story-rule"></div><div class="story-body">
+    <div class="story-kicker"><span class="story-n">01 / 06</span><span class="story-status"><i></i><span></span></span></div>
+    <h2 class="story-name"></h2><p class="story-task"></p><p class="story-copy"></p>
+    <div class="story-acts"><button type="button" data-do="open-current">Open computer <span aria-hidden="true">↗</span></button><button type="button" data-do="pong" hidden>Play table tennis <span aria-hidden="true">↗</span></button></div>
+   </div>
+  </aside>
+  <picture class="poster">
+   <source media="(max-width:760px)" srcset="assets/poster-phone.jpg">
+   <img src="assets/poster-desktop.jpg" alt="Six fictional agents in the office, some at desks and others in the lounge.">
+  </picture>
+  <button type="button" class="btn corner pause" data-live aria-pressed="false">Pause motion</button>
+  <button type="button" class="btn corner load" hidden>Load the live office</button>
+ </div>
+ <div class="track">
+  <div class="hero" data-beat="hero">
+   <h1>Your agents have<br>desks now</h1>
+   <p>See your Hermes team in one office: who’s working, who needs a hand, and what they’re doing.</p>
+   <div class="acts"><a class="btn main" href="https://github.com/Viva-Habibii/agentic-workflow-hq">Browse GitHub</a><a class="btn" href="#install">Install</a></div>
+   <p class="note">These agents are made up. This is not real activity.</p>
+  </div>
+  <div class="tour-shell"><div class="fieldguide">
+    <div class="guide-heading"><p class="rubric"><span class="guide-rule"></span> Meet the team · 06 desks</p><h2>Six roles.<br>One office.</h2><p>Scroll or choose a role to visit its desk. This is a fictional demo.</p></div><div class="signal-list"><section class="tour-row" data-beat="orchestrator" data-s="working"><span class="rail-mark" aria-hidden="true"></span><div class="row-body"><div class="rubric"><span>01</span><span>Working</span></div><h3><span class="fallback-label">Orchestrator</span><button data-live type="button" class="tour-pick" data-pick="orchestrator" aria-pressed="false">Orchestrator<span aria-hidden="true" class="pick-arrow"> →</span></button></h3><p>Define the task</p></div></section>
+<section class="tour-row" data-beat="architect" data-s="working"><span class="rail-mark" aria-hidden="true"></span><div class="row-body"><div class="rubric"><span>02</span><span>Working</span></div><h3><span class="fallback-label">Architect</span><button data-live type="button" class="tour-pick" data-pick="architect" aria-pressed="false">Architect<span aria-hidden="true" class="pick-arrow"> →</span></button></h3><p>Plan the approach</p></div></section>
+<section class="tour-row" data-beat="designer" data-s="idle"><span class="rail-mark" aria-hidden="true"></span><div class="row-body"><div class="rubric"><span>03</span><span>On break</span></div><h3><span class="fallback-label">Designer</span><button data-live type="button" class="tour-pick" data-pick="designer" aria-pressed="false">Designer<span aria-hidden="true" class="pick-arrow"> →</span></button></h3><p>On a break</p></div></section>
+<section class="tour-row" data-beat="builder" data-s="working"><span class="rail-mark" aria-hidden="true"></span><div class="row-body"><div class="rubric"><span>04</span><span>Working</span></div><h3><span class="fallback-label">Builder</span><button data-live type="button" class="tour-pick" data-pick="builder" aria-pressed="false">Builder<span aria-hidden="true" class="pick-arrow"> →</span></button></h3><p>Build and test</p></div></section>
+<section class="tour-row" data-beat="verifier" data-s="blocked"><span class="rail-mark" aria-hidden="true"></span><div class="row-body"><div class="rubric"><span>05</span><span>Needs help</span></div><h3><span class="fallback-label">Verifier</span><button data-live type="button" class="tour-pick" data-pick="verifier" aria-pressed="false">Verifier<span aria-hidden="true" class="pick-arrow"> →</span></button></h3><p>Waiting for you</p></div></section>
+<section class="tour-row" data-beat="researcher" data-s="away"><span class="rail-mark" aria-hidden="true"></span><div class="row-body"><div class="rubric"><span>06</span><span>Away</span></div><h3><span class="fallback-label">Researcher</span><button data-live type="button" class="tour-pick" data-pick="researcher" aria-pressed="false">Researcher<span aria-hidden="true" class="pick-arrow"> →</span></button></h3><p>Away from desk</p></div></section>
+</div>
+         <section class="try-floor terminal-floor" data-beat="computer" aria-labelledby="terminal-title">
+       <div class="try-head"><p class="rubric"><span class="guide-rule"></span> At the desk · try it</p><h2 id="terminal-title">Open the Orchestrator’s desk.</h2></div>
+       <div class="terminal-content"><span class="terminal-id">HQ-104 · EXAMPLE</span><p>See the session and checklist for the same work you’ll follow through Kanban below.</p><button class="btn main" type="button" data-live data-do="open">Open Orchestrator’s computer<span aria-hidden="true">↗</span></button></div>
+       <figure class="desk-walkthrough" data-walkthrough>
+         <div class="walkthrough-surface"><video controls playsinline preload="none" aria-label="Agentic Workflow Headquarters: One chat walkthrough" src="assets/one-chat-walkthrough-1080p.mp4" poster="assets/one-chat-walkthrough-poster.jpg"><track kind="captions" label="Captions" data-captions="V0VCVlRUCgowMDowMC4xNTAgLS0+IDAwOjAxLjcwMApZb3VyIGJ1aWxkZXIgc2F5cywg4oCcRG9uZS7igJ0KCjAwOjAxLjk2MCAtLT4gMDA6MDQuMjAwCllvdXIgcmV2aWV3ZXIgc2F5cywg4oCcV2hlcmXigJlzIHRoZSBidWlsZD/igJ0KCjAwOjA0LjQ2MCAtLT4gMDA6MDYuNzIwCkFuZCBub3cgeW914oCZcmUgc2l4IGNoYXRzIGRlZXAsCgowMDowNi43NTAgLS0+IDAwOjA5Ljk1MApsb29raW5nIGZvciBhIGxpbmsgeW91CnN3ZWFyIHlvdSBqdXN0IHNlbnQuCgowMDoxMC43MDAgLS0+IDAwOjEyLjYzMApXaGF0IGlmIHlvdSBvbmx5IGhhZCB0byBhc2sgb25jZT8KCjAwOjEzLjE5MCAtLT4gMDA6MTUuNTgwCkluIEhlcm1lcywgdGVsbCB5b3VyIG9yY2hlc3RyYXRvciwKCjAwOjE1LjYxMCAtLT4gMDA6MTguMDcwCuKAnEkgbmVlZCBhIHdheSB0byBpbnZpdGUgdGVhbW1hdGVzLuKAnQoKMDA6MTguOTAwIC0tPiAwMDoyMC42NjAKWW91ciBvcmNoZXN0cmF0b3IgdGFrZXMgaXQgZnJvbSBoZXJlLgoKMDA6MjAuOTQwIC0tPiAwMDoyMi43NDAKSW4gQWdlbnRpYyBXb3JrZmxvdyBIZWFkcXVhcnRlcnMsCgowMDoyMi44NDAgLS0+IDAwOjI0LjcwMAppdCBjcmVhdGVzIHRoZSBsaW5rZWQgS2FuYmFuIGNhcmRzCgowMDoyNC44MDAgLS0+IDAwOjI3LjM2MAphbmQgaGFuZHMgdGhlIGZpcnN0IG9uZSB0byB0aGUgYXJjaGl0ZWN0LgoKMDA6MjcuNzAwIC0tPiAwMDoyOS4zOTAKVGhlIGFyY2hpdGVjdCBoYXMgYSBxdWVzdGlvbi4KCjAwOjI5LjUzMCAtLT4gMDA6MzEuMzEwCkl0IGdvZXMgYmFjayB0byB5b3VyIG9yY2hlc3RyYXRvciwKCjAwOjMxLjM0MCAtLT4gMDA6MzMuMzIwCndobyBicmluZ3MgaXQgdG8geW91LCB0aGUgb3duZXIuCgowMDozMy41NzAgLS0+IDAwOjM1LjQ0MApXaG8gZ2V0cyB0byBzZW5kIHRob3NlIGludml0ZXM/CgowMDozNi4wMzAgLS0+IDAwOjM4LjQ3MApZb3UgcmVwbHkgaW4gdGhhdCBzYW1lIGNoYXQuCgowMDozOC44NTAgLS0+IDAwOjQwLjA3MApKdXN0IGFkbWlucy4KCjAwOjQwLjI5MCAtLT4gMDA6NDMuMzMwCllvdXIgb3JjaGVzdHJhdG9yIHNlbmRzIHRoYXQgYW5zd2VyCmJhY2sgdG8gdGhlIGFyY2hpdGVjdC4KCjAwOjQzLjU5MCAtLT4gMDA6NDUuNjUwCk5vdyBpdOKAmXMgcmlnaHQgdGhlcmUgb24gdGhlIGNhcmQuCgowMDo0Ni4yNDAgLS0+IDAwOjQ3LjM2MApZb3UgYXBwcm92ZSB0aGUgcGxhbi4KCjAwOjQ3LjQ4MCAtLT4gMDA6NDkuMzgwClRoZSBkZXNpZ25lciBsYXlzIG91dCB0aGUgdGVhbSBwYWdlLgoKMDA6NDkuNTkwIC0tPiAwMDo1MS45ODAKVGhlIGNvZGVyIHdpcmVzIHVwIHRoZSBpbnZpdGUgYnV0dG9uLgoKMDA6NTIuMTkwIC0tPiAwMDo1NS45NDAKQXMgc29vbiBhcyB0aGUgYnVpbGRlciBmaW5pc2hlcywKSGVybWVzIGJyaW5ncyBpbiB0aGUgcmV2aWV3ZXIuCgowMDo1Ni4zNDAgLS0+IDAwOjU5Ljg3MApXYXRjaCB0aGUgcmV2aWV3ZXIgd2Fsawp0aHJvdWdoIHRoZSBzaXRlIGFzIGFuIGFkbWluLgoKMDE6MDAuNDIwIC0tPiAwMTowMi42MjAKT3BlbiB0aGUgdGVhbSBwYWdlLCBzZW5kIGFuIGludml0ZS4KCjAxOjAzLjI0MCAtLT4gMDE6MDYuNDIwCk9uZSBjbGljayBpbiB0aGUgZW1haWwsCmFuZCBsb29rIHdob+KAmXMgb24gdGhlIHRlYW0uCgowMTowNy4wMTAgLS0+IDAxOjA4LjYyMApFdmVuIHRoZSBtZW1iZXIgdmlldyBjaGVja3Mgb3V0LgoKMDE6MDguNjUwIC0tPiAwMToxMC43MjAKT25seSBhZG1pbnMgY2FuIHNlbmQgaW52aXRlcy4KCjAxOjExLjMwMCAtLT4gMDE6MTQuODgwCllvdXIgb3JjaGVzdHJhdG9yIHJlcG9ydHMgYmFjaywKYW5kIGNsb3NlcyB0aGUgY2FyZC4KCjAxOjE1Ljc0MCAtLT4gMDE6MTcuODYwCldhbnQgdG8gc2VlIGhvdyBpdCBjYW1lIHRvZ2V0aGVyPwoKMDE6MTcuODkwIC0tPiAwMToxOS40MjAKQ2xpY2sgdGhlIGNvZGVy4oCZcyBkZXNrLgoKMDE6MTkuODYwIC0tPiAwMToyMS42MDAKWW91IGNhbiBmb2xsb3cgdGhlIHdvcmsgc3RlcCBieSBzdGVwLAoKMDE6MjEuNjMwIC0tPiAwMToyNC43NzAKc2VlIHRoZSB0b2tlbiBjb3VudCwKYW5kIHNwb3QgYW55b25lIHdobyBuZWVkcyB5b3UuCgowMToyNS41MTAgLS0+IDAxOjI5LjY4MApUdXJuIG9uIEFnZW50aWMgQnJhaW4sIGFuZCB5b3UgcGljawp3aG9zZSBjb21wbGV0ZWQgd29yayBnZXRzIHNhdmVkLgoKMDE6MzAuNTIwIC0tPiAwMTozMi4yNTAKU2l4IHdlZWtzIGxhdGVyLCB3aGVuIHNvbWVib2R5IGFza3MsCgowMTozMi4yODAgLS0+IDAxOjM1Ljc0MArigJxXYWl0LCB3aHkgaXMgdGhhdCBhZG1pbnMKb25seT/igJ0gWW914oCZdmUgZ290IHRoZSBhbnN3ZXIuCgowMTozNi40NzAgLS0+IDAxOjM4LjY1MApZb3UgY2FuIGV2ZW4gdGFrZSB0aG9zZQpub3RlcyBpbnRvIE9ic2lkaWFuLgoKMDE6MzguOTkwIC0tPiAwMTo0MC4xODAKU3RlcCBhd2F5IGZvciBhIGJpdD8KCjAxOjQwLjIxMCAtLT4gMDE6NDIuMjUwClRoZXJl4oCZcyBhIHJlY2FwIHdoZW4geW91IGdldCBiYWNrLgoKMDE6NDIuOTcwIC0tPiAwMTo0NC4xMTAKTWU/IEnigJl2ZSBnb3QgdGltZS4KCjAxOjQ0Ljk2MCAtLT4gMDE6NDYuNjQwCk9uZSBtb3JlIGdhbWUuCgowMTo0Ny4wNzAgLS0+IDAxOjQ4Ljk0MApUaGVyZeKAmXMgeW91ciB0ZWFtIHBhZ2UuCgowMTo0OS40ODAgLS0+IDAxOjUzLjE0MApBbmQgaG93IG1hbnkgdGltZXMgZGlkIHlvdQpoYXZlIHRvIGZvcndhcmQgdGhhdCBsaW5rPwoKMDE6NTMuNjgwIC0tPiAwMTo1NC41MTAKWmVyby4KCjAxOjU0LjgxMCAtLT4gMDE6NTYuMDIwCkl04oCZcyBvcGVuIHNvdXJjZS4KCjAxOjU2LjM0MCAtLT4gMDE6NTcuNjIwCkdyYWIgaXQgb24gR2l0SHViLgo="></video></div>
+         <figcaption>Agentic Workflow Headquarters · One chat</figcaption>
+       </figure>
+     </section>
+   </div></div>
+ </div>
+</div>
+
+<section class="workflow-story" aria-label="An example Kanban workflow">
+ <div class="workflow-head"><div><p class="rubric"><span class="guide-rule"></span> From desk to delivery</p><h2>One task. A whole team.</h2></div><p>Illustrative Kanban handoff · HQ-104 · fictional task, not live agent execution.</p></div>
+ <div class="flow-track"><div class="flow-rail" aria-hidden="true"></div><ol>
+  <li><span>01 · Orchestrator</span><strong>Define the work</strong><small>HQ-104 · To do</small><p>Break down the release-site change.</p></li>
+  <li><span>02 · Architect</span><strong>Plan the approach</strong><small>HQ-104 · In progress</small><p>Map the UI and boundaries.</p></li>
+  <li><span>03 · Researcher</span><strong>Gather evidence</strong><small>HQ-104 · In progress</small><p>Document relevant references.</p></li>
+  <li><span>04 · Designer</span><strong>Shape the interface</strong><small>HQ-104 · In progress</small><p>Prepare the visual direction.</p></li>
+  <li><span>05 · Builder</span><strong>Implement & test</strong><small>HQ-104 · In progress</small><p>Build and test the change.</p></li>
+  <li><span>06 · Verifier</span><strong>Check the result</strong><small>HQ-104 · Review</small><p>Verify the handoff and flag issues.</p></li>
+  <li><span>07 · Orchestrator</span><strong>Report to you</strong><small>HQ-104 · Done</small><p>Summarize evidence and outcome for the owner.</p></li>
+ </ol></div>
+ <p class="workflow-note">A task can pass through these roles on the board; the exact statuses and assignments depend on your Hermes setup.</p>
+</section>
+<div class="more">
+ <section id="around" tabindex="-1">
+  <h2>Around the office</h2>
+  <dl class="controls">
+   <div><dt>Kanban</dt><dd>Opens your Hermes task board.</dd></div>
+   <div><dt>Recap and Insights</dt><dd>What happened while you were away.</dd></div>
+   <div><dt>Usage</dt><dd>Your Claude and Codex subscription limits, as the providers report them. It checks only when you ask.</dd></div>
+   <div><dt>Tour</dt><dd>A three-step walk through the office.</dd></div>
+   <div><dt>Rotate, zoom, Fit</dt><dd>Turn the office left or right, zoom, or see all of it.</dd></div>
+   <div><dt>Visuals</dt><dd>Balanced, High or Low. Pick Low on a slower computer.</dd></div>
+  </dl>
+ </section>
+
+ <section class="brain">
+  <h2>A notebook for the work on your board</h2>
+  <p class="lead">Optional, stored on your computer, and off until you turn it on.</p>
+  <div class="split">
+   <div>
+    <ol>
+     <li>The orchestrator puts work on the Kanban board as cards.</li>
+     <li>An agent finishes a card.</li>
+     <li>Agentic Brain writes a note about it, linked to the project, the task and the agent.</li>
+     <li>Later, an agent you have allowed can search those notes.</li>
+    </ol>
+    <p>Importing one test note has been tried. A note written from a finished Kanban card has not yet been seen.</p>
+   </div>
+   <figure>
+    <video controls playsinline muted preload="none" width="1600" height="900" poster="assets/agentic-brain-poster.jpg" src="assets/agentic-brain.mp4" aria-label="Agentic Brain with made-up records"></video>
+    <figcaption>Agentic Brain shown with made-up records.</figcaption>
+   </figure>
+  </div>
+ </section>
+
+ <section id="install" tabindex="-1">
+  <div class="setup">
+   <h2>Set up the office</h2>
+   <p class="lead">For Hermes Desktop 1.0.8. The office view has been seen running on Windows; the agent window and Add agents have not yet been checked there.</p>
+   <div class="systems needs-js" role="group" aria-label="Your system">
+    <button type="button" class="btn" data-os="win" aria-pressed="true">Windows</button>
+    <button type="button" class="btn" data-os="unix" aria-pressed="false">macOS or Linux</button>
+   </div>
+   <div class="check">
+    <div class="progress needs-js"><p id="done">0 of 3 steps</p><div class="meter" aria-hidden="true"><i></i></div></div>
+    <ol>
+     <li>
+      <label><input type="checkbox">Get the repository</label>
+      <div><p>Download or clone the project and open a terminal in its folder. Read the install scripts before running them.</p></div>
+     </li>
+     <li>
+      <label><input type="checkbox">Close Hermes, then install</label>
+      <div>
+       <div data-pane="win"><p>On Windows, run in PowerShell:</p><div class="cmd"><code tabindex="0">powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1</code><button type="button" class="btn needs-js" data-copy aria-label="Copy the Windows command">Copy</button></div></div>
+       <div data-pane="unix"><p>On macOS or Linux:</p><div class="cmd"><code tabindex="0">bash install.sh</code><button type="button" class="btn needs-js" data-copy aria-label="Copy the macOS or Linux command">Copy</button></div></div>
+      </div>
+     </li>
+     <li>
+      <label><input type="checkbox">Restart Hermes</label>
+      <div><p>Open Agentic Workflow Headquarters from the sidebar. The README includes the full instructions and troubleshooting.</p></div>
+     </li>
+    </ol>
+    <p class="sr" id="said" aria-live="polite"></p>
+   </div>
+   <p><a class="link" href="setup.html">Recommended setup</a><br><a class="link" href="https://github.com/Viva-Habibii/agentic-workflow-hq#install">Read the complete install guide</a></p>
+  </div>
+ </section>
+
+ <section id="versions">
+  <h2>For other tools</h2>
+  <p class="lead">Separate local ports for other tools are included in the repository. These labels describe the current release-stage evidence, not completed native-host verification.</p>
+  <ul class="dir">
+   <li><strong>Codex</strong><span>Untested</span></li>
+   <li><strong>Cursor</strong><span>Untested</span></li>
+   <li><strong>VS Code</strong><span>Untested</span></li>
+   <li><strong>Claude Code</strong><span>Started on Windows; activity display unconfirmed</span></li>
+   <li><strong>OpenClaw</strong><span>Untested</span></li>
+   <li><strong>Obsidian</strong><span>Untested</span></li>
+   <li><strong>OpenHands</strong><span>Untested</span></li>
+   <li><strong>OpenCode</strong><span>Untested</span></li>
+   <li><strong>Orca</strong><span>Untested</span></li>
+   <li><strong>DeepSeek Harness</strong><span>Untested</span></li>
+  </ul>
+  <a class="link" href="https://github.com/Viva-Habibii/agentic-workflow-hq/tree/main/ports">Read about the ports</a>
+ </section>
+
+ <section class="closing">
+  <img src="assets/coffee-counter.png" alt="" loading="lazy">
+  <div>
+   <h2>Keep the coffee on</h2>
+   <p>Have a look at the code. If the project is useful to you, you can also support the project.</p>
+   <div class="acts"><a class="btn main" href="https://buymeacoffee.com/viva_habibii">Buy Me a Coffee</a><a class="btn" href="https://github.com/Viva-Habibii/agentic-workflow-hq">View on GitHub</a></div>
+  </div>
+ </section>
+ <footer><span>Agentic Workflow Headquarters</span><span><a class="link" href="https://github.com/Viva-Habibii/agentic-workflow-hq">GitHub repository</a><a class="link" href="#top">Back to top</a></span></footer>
+</div>
+</main>
+
+<script>
+(() => {
+const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)], html = document.documentElement
+
+// Install checklist. Nothing is saved.
+const boxes = $$('.check input'), said = $('#said')
+const tally = () => {
+  const n = boxes.filter(b => b.checked).length
+  $('#done').textContent = `${n} of ${boxes.length} steps`
+  $('.meter i').style.transform = `scaleX(${n / boxes.length})`
+}
+boxes.forEach(b => b.addEventListener('change', tally)); tally()
+const system = os => {
+  $$('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== os)
+  $$('[data-os]').forEach(b => b.setAttribute('aria-pressed', b.dataset.os === os))
+}
+$$('[data-os]').forEach(b => b.onclick = () => system(b.dataset.os)); system('win')
+$$('[data-copy]').forEach(b => {
+  let back
+  b.onclick = async () => {
+    const code = b.previousElementSibling
+    try {
+      await navigator.clipboard.writeText(code.textContent)
+      b.textContent = 'Copied'; said.textContent = 'Copied'
+      clearTimeout(back); back = setTimeout(() => { b.textContent = 'Copy'; said.textContent = '' }, 2000)
+    } catch {
+      getSelection().selectAllChildren(code)
+      said.textContent = 'The command is selected. Copy it with your keyboard.'
+    }
+  }
+})
+
+// The office. The poster stays unless the live office is drawn within 10 seconds.
+const root = $('#office'), win = $('.window'), loadBtn = $('.load'), phone = matchMedia('(max-width:760px)')
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+
+async function load() {
+  loadBtn.hidden = true
+  const until = Date.now() + 10000
+  const late = new Promise((_, no) => setTimeout(() => no(new Error('the office took too long')), 10000))
+  late.catch(() => {})
+  let O
+  try {
+    const mod = await Promise.race([(location.protocol === 'file:' ? new Promise((resolve,reject)=>{ const js=document.createElement('script');js.src='./assets/office/local-demo-loader.js';js.onload=()=>resolve(window.__localOffice());js.onerror=reject;document.head.append(js) }) : import('./assets/office/office.js')), late])
+    root.inert = true  // no focus on desks hidden behind the poster
+    O = mod.office(root, mod.CAST.full())
+    while (!root.querySelector('.ohq-stage svg')) {
+      if (Date.now() > until) throw new Error('the office took too long')
+      await new Promise(r => setTimeout(r, 50))
+    }
+    run(O)
+    root.inert = false
+  } catch (e) {
+    console.warn('Showing the still picture instead of the live office:', e.message)
+    O?.unmount(); root.textContent = ''
+    html.classList.remove('live'); html.classList.add('dead')
+  }
+}
+
+function run(O) {
+  const stage = root.querySelector('.ohq-stage'), keys = $$('.key button'), pause = $('.pause')
+  const ROLES = {"orchestrator": {"name": "Orchestrator", "status": "working", "label": "Working", "activity": "Planning HQ-104", "desc": "Breaks down the task and coordinates the team.", "task": "Define the task", "i": 1}, "architect": {"name": "Architect", "status": "working", "label": "Working", "activity": "Mapping view boundaries", "desc": "Decisions and a handoff plan take shape.", "task": "Plan the approach", "i": 2}, "designer": {"name": "Designer", "status": "idle", "label": "On break", "activity": "", "desc": "The lounge is a real break-time animation. Open the table tennis game from this card.", "task": "On a break", "i": 3}, "builder": {"name": "Builder", "status": "working", "label": "Working", "activity": "Running tests", "desc": "The desk shows test activity, token usage and checklist progress.", "task": "Build and test", "i": 4}, "verifier": {"name": "Verifier", "status": "blocked", "label": "Needs help", "activity": "", "desc": "A decision is waiting. The red desk signal means intervention is needed.", "task": "Waiting for you", "i": 5}, "researcher": {"name": "Researcher", "status": "away", "label": "Away", "activity": "", "desc": "An empty desk and dark screens tell you the agent is away.", "task": "Away from desk", "i": 6}}
+  const story=$('.desk-story')
+  const focusProfile=(name)=>name==='computer'?'orchestrator':name
+  let beat = '', roam = false, step = 0, clock = 0
+
+  // Stage pixels are fixed; the camera only moves and scales the finished stage.
+  function size() {
+    stage.style.setProperty('--sw', phone.matches ? '1180px' : root.clientWidth + 'px')
+    stage.style.setProperty('--sh', phone.matches ? '660px' : root.clientHeight + 'px')
+  }
+  function look() {
+    const svg = stage.querySelector('svg')
+    if (!svg) return
+    const W = root.clientWidth, H = root.clientHeight, sw = stage.offsetWidth, sh = stage.offsetHeight
+    const vb = svg.viewBox.baseVal, u = Math.min(sw / vb.width, sh / vb.height)
+    const at = (x, y) => [(x - vb.x - vb.width / 2) * u + sw / 2, (y - vb.y - vb.height / 2) * u + sh / 2]
+    const P=phone.matches, all=at(vb.x+vb.width/2,vb.y+vb.height/2), fit=P?W/sw*1.02:.9
+    const profile=focusProfile(beat),role=ROLES[profile], desk=role&&root.querySelector('.ohq-desk[data-profile="'+profile+'"]')
+    const tag=role&&root.querySelectorAll('.ohq-tag')[O.agents.findIndex(a=>a.profile===profile)]
+    let p=all,k=fit,ax=P?.5:.54,ay=.445
+    const points=(el)=>{
+      if(!el?.getBBox||!el.getScreenCTM())return null
+      const b=el.getBBox(),m=svg.getScreenCTM().inverse().multiply(el.getScreenCTM())
+      if(!b.width||!b.height)return null
+      return [[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].map(([x,y])=>{
+        const q=new DOMPoint(x,y).matrixTransform(m);return at(q.x,q.y)
+      })
+    }
+    const deskPts=points(desk), tagPts=points(tag)
+    const center=(pts)=>[(pts[0][0]+pts[3][0])*.5,(pts[0][1]+pts[3][1])*.5]
+    if(!roam&&deskPts){
+      p=center(deskPts);k=P?Math.min(.96,W/390*.86):1.58
+      ax=P?.5:(role.i%2?.72:.64);ay=P?.37:.60
+      if(beat==='designer'&&tagPts) p=[(tagPts[2][0]+tagPts[3][0])*.5,(tagPts[2][1]+tagPts[3][1])*.5]
+    }
+    const clamp=(v,lo,hi)=>Math.max(lo,Math.min(Math.max(lo,hi),v))
+    let tx=W*ax-p[0]*k,ty=H*ay-p[1]*k
+    if(role&&!roam&&deskPts){
+      const cw=story.offsetWidth||Math.min(320,W-20),ch=story.offsetHeight||168, edge=10,gap=14
+      const shape=tagPts||deskPts, X=shape.map(a=>a[0]*k+tx),Y=shape.map(a=>a[1]*k+ty)
+      let anchor={left:Math.min(...X),right:Math.max(...X),top:Math.min(...Y),bottom:Math.max(...Y)}
+      const cx=(anchor.left+anchor.right)*.5, minX=P?edge:Math.min(Math.max(edge,$('.fieldguide').getBoundingClientRect().right+10),W-cw-edge)
+      let sx=clamp(cx-cw*.5,minX,W-cw-edge),sy,above=!P
+      if(P){
+        sy=Math.max(edge,H-ch-edge)
+        // On short phones the longer Designer card otherwise hides its live lounge label.
+        const nudge=Math.max(0,anchor.bottom-(sy-gap))
+        ty-=nudge;anchor.top-=nudge;anchor.bottom-=nudge
+      }else{
+        sy=anchor.top-ch-gap
+        if(sy<edge&&anchor.bottom+gap+ch<=H-edge){above=false;sy=anchor.bottom+gap}
+        else if(sy<edge){
+          const nudge=edge-sy
+          ty+=nudge;anchor.top+=nudge;anchor.bottom+=nudge;sy=edge
+        }
+      }
+      sy=clamp(sy,edge,H-ch-edge)
+      const x1=clamp(cx,sx+18,sx+cw-18),y1=above?sy+ch:sy
+      const x2=clamp(cx,edge,W-edge),y2=above?anchor.top:anchor.bottom
+      story.style.setProperty('--sx',sx+'px');story.style.setProperty('--sy',sy+'px')
+      story.style.setProperty('--line-x',(x1-sx)+'px');story.style.setProperty('--line-y',(y1-sy)+'px')
+      story.style.setProperty('--line-length',Math.hypot(x2-x1,y2-y1)+'px')
+      story.style.setProperty('--line-angle',Math.atan2(y2-y1,x2-x1)+'rad')
+      story.classList.add('on')
+      story.dataset.anchor=profile
+    }else{story.classList.remove('on')}
+    stage.style.transform = 'translate('+tx+'px,'+ty+'px) scale('+k+')'
+  }
+
+  function count() {
+    for (const b of keys) b.querySelector('b').textContent = O.agents.filter(a => a.status === b.dataset.s).length
+    const s = root.dataset.show
+    root.querySelectorAll('.ohq-tag').forEach((t, i) => t.classList.toggle('match', O.agents[i]?.status === s))
+  }
+  function show(s) { s ? root.dataset.show = s : delete root.dataset.show; count() }
+  let pinned = null
+  for (const b of keys) {
+    b.onpointerenter = e => e.pointerType === 'mouse' && show(b.dataset.s)
+    b.onpointerleave = () => show(pinned)
+    b.onfocus = () => b.matches(':focus-visible') && show(b.dataset.s)
+    b.onblur = () => show(pinned)
+    b.onclick = () => {
+      pinned = pinned === b.dataset.s ? null : b.dataset.s
+      keys.forEach(k => k.setAttribute('aria-pressed', k.dataset.s === pinned))
+      show(pinned)
+    }
+  }
+
+  const product = root.querySelector('.ohq-share')
+  const privacyOn=()=>product?.getAttribute('aria-pressed')==='true'
+  const first=Object.fromEntries(structuredClone(O.agents).map(a=>[a.profile,a]))
+  function describe(role, name){
+    const masked=privacyOn(), spotlight=name==='computer'
+    story.dataset.s=role.status
+    story.querySelector('.story-n').textContent=spotlight?'At the desk':String(role.i).padStart(2,'0')+' / 06'
+    story.querySelector('.story-status span').textContent=role.label
+    story.querySelector('.story-name').textContent=masked?'Desk '+role.i:role.name
+    story.querySelector('.story-task').textContent=masked?'Activity hidden':spotlight?'The HQ-104 session':role.activity||role.task
+    story.querySelector('.story-copy').textContent=masked?'Details are hidden while privacy is on.':spotlight?'See the example session, then follow this task across the team in Kanban.':role.desc
+    story.querySelector('[data-do=open-current]').hidden=spotlight
+    story.querySelector('[data-do=pong]').hidden=name!=='designer'
+    story.querySelector('.story-acts').hidden=spotlight
+  }
+  let lastScene=0
+  function enter(name){
+    if(name===beat||O.busy())return
+    beat=root.dataset.beat=name;clock=step=0;lastScene=performance.now()
+    $$('.tour-row').forEach(row=>{const active=row.dataset.beat===name;row.classList.toggle('current',active);row.querySelector('[data-pick]').setAttribute('aria-pressed',String(active))})
+    const role=ROLES[focusProfile(name)];story.hidden=!role
+    if(role){
+      describe(role,name)
+      story.querySelector('.story-body').getAnimations().forEach(a=>a.cancel())
+      if(!calm.matches&&!O.still)story.querySelector('.story-body').animate([{opacity:.5,transform:'translateY(6px) scale(.975)'},{opacity:1,transform:'none'}],{duration:430,easing:'cubic-bezier(.22,.8,.24,1)'})
+    }
+    O.set({...first});look();count()
+    if(name==='designer'&&!O.still)setTimeout(()=>{if(beat===name&&!O.busy())look()},260)
+  }
+
+  $$('[data-pick]').forEach(b => b.addEventListener('click', () => {cancelCue();enter(b.dataset.pick)}))
+  const press = el => el?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+
+  root.addEventListener('focusin', e => { roam = e.target.matches(':focus-visible') && !e.target.closest('.ohq-pc,.ohq-game'); look() })
+  root.addEventListener('focusout', () => { roam = false; look() })
+  // A plate lets clicks fall through to the desk behind it. Send them to its own desk.
+  root.addEventListener('click', e => {
+    const t = e.target.closest('.ohq-tag')
+    if (!t) return
+    e.stopPropagation()
+    const who = O.agents[[...root.querySelectorAll('.ohq-tag')].indexOf(t)].profile
+    press(root.querySelector(`.ohq-desk[data-profile="${who}"]`))
+  }, true)
+
+  // The product returns focus to the desk or table. If a page button opened it, give focus back to that button.
+  let from = null, was = false
+  new MutationObserver(() => {
+    if (from && was && !O.busy()) { const b = from; from = null; requestAnimationFrame(() => b.focus({ preventScroll: true })) }
+    const busy=O.busy();if(was&&!busy)queueScene()
+    was=busy
+  }).observe(root, { childList: true, subtree: true })
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('[data-do]'), what = btn?.dataset.do
+    if (!what) return
+    from = btn
+    if (what === 'open') { cancelCue();enter('computer');press(root.querySelector('.ohq-desk[data-profile=orchestrator]')) }
+    if (what === 'open-current' && ROLES[beat]) press(root.querySelector('.ohq-desk[data-profile="'+beat+'"]'))
+    if (what === 'pong') press(root.querySelector('[aria-label="Play ping pong"]'))
+  })
+
+  // Pause, and stop the office when it is out of view.
+  let asked = false, seen = true
+  const hold = () => { const on = asked || !seen; O.hold(on); document.body.classList.toggle('held-page', on) }
+  const label = () => { pause.setAttribute('aria-pressed', asked); pause.textContent = asked ? 'Resume motion' : 'Pause motion' }
+  pause.onclick = () => { asked = !asked; hold(); label() }
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; hold() }).observe(win)
+  pause.hidden = calm.matches
+  calm.addEventListener('change', () => {
+    pause.hidden = calm.matches
+    if (!calm.matches) return
+    asked = false; label(); hold()
+    if (beat === 'hero') { beat = ''; enter('hero') }  // the opening cast shows all four statuses
+  })
+
+  // Let normal scrolling continue untouched. Keep a steady role across small reversals
+  // and wait briefly for the candidate to settle before moving the camera again.
+  const scenes=$$('[data-beat]:not(#office)')
+  let frame=0,timer=0,pending=''
+  function cancelCue(){clearTimeout(timer);timer=0;pending=''}
+  function sceneAt(){
+    const line=innerHeight*(phone.matches?.85:.52)
+    const current=scenes.find(el=>el.dataset.beat===beat)?.getBoundingClientRect()
+    if(current&&line>=current.top-12&&line<=current.bottom+12)return beat
+    return scenes.find(el=>{const r=el.getBoundingClientRect();return line>=r.top&&line<r.bottom})?.dataset.beat||''
+  }
+  function queueScene(){
+    if(frame)return
+    frame=requestAnimationFrame(()=>{
+      frame=0
+      const name=sceneAt()
+      if(O.busy()||!name||name===beat){cancelCue();return}
+      if(pending===name)return
+      cancelCue();pending=name
+      const wait=calm.matches||O.still?0:Math.max(110,620-(performance.now()-lastScene))
+      timer=setTimeout(()=>{
+        const selected=sceneAt();cancelCue()
+        if(selected===name&&!O.busy())enter(name)
+        else if(selected&&selected!==beat)queueScene()
+      },wait)
+    })
+  }
+  window.addEventListener('scroll',queueScene,{passive:true})
+  window.addEventListener('resize',queueScene,{passive:true})
+  phone.addEventListener('change',()=>{queueScene();size();look()})
+  new ResizeObserver(()=>{size();look();queueScene()}).observe(root)
+
+  // First frame without a camera glide from the unset position.
+  html.classList.add('first'); size(); look(); count()
+  html.classList.add('live');queueScene()
+  setTimeout(() => html.classList.remove('first'), 250)
+}
+
+const walkthrough=$('[data-walkthrough]')
+if(walkthrough){
+  let frame=0
+  const update=()=>{
+    if(frame)return
+    frame=requestAnimationFrame(()=>{
+      frame=0
+      const rect=walkthrough.getBoundingClientRect(), header=$('.bar').getBoundingClientRect().bottom
+      const top=phone.matches?Math.max(header,win.getBoundingClientRect().bottom):header
+      const pixels=Math.max(0,Math.min(rect.bottom,innerHeight)-Math.max(rect.top,top))
+      const fraction=Math.min(1,pixels/Math.max(1,Math.min(rect.height*.38,115)))
+      walkthrough.style.setProperty('--walk-alpha',fraction.toFixed(3))
+    })
+  }
+  const clip=walkthrough.querySelector('video'), track=clip.querySelector('track[data-captions]')
+  if(track)track.src=URL.createObjectURL(new Blob([Uint8Array.from(atob(track.dataset.captions),c=>c.charCodeAt(0))],{type:'text/vtt'}))
+  const playing=()=>walkthrough.classList.toggle('playing',!clip.paused&&!clip.ended)
+  for(const event of ['play','pause','ended'])clip.addEventListener(event,playing)
+  addEventListener('scroll',update,{passive:true});addEventListener('resize',update,{passive:true});update()
+  new ResizeObserver(update).observe(walkthrough)
+}
+
+const timeline=$('.flow-track')
+timeline.querySelectorAll('li').forEach((li,i)=>li.style.setProperty('--i',i))
+new IntersectionObserver(es=>es.forEach(e=>timeline.classList.toggle('lit',e.isIntersecting)),{threshold:.25}).observe(timeline)
+// The status buttons describe the office, so they go once it has scrolled past.
+let past
+const watchHeader = () => {
+  past?.disconnect()
+  past = new IntersectionObserver(([e]) => html.classList.toggle('past', !e.isIntersecting), { rootMargin: `-${phone.matches ? 57 : 65}px 0px 0px 0px` })  // 1px past the header, so a jump link counts as past
+  past.observe($('.floor'))
+}
+phone.addEventListener('change', watchHeader); watchHeader()
+
+if (navigator.connection?.saveData) {
+  html.classList.add('dead'); loadBtn.hidden = false
+  loadBtn.onclick = () => { html.classList.remove('dead'); load() }
+} else {
+  // After first paint: plugin.js is large and the poster stands in for it.
+  requestAnimationFrame(() => setTimeout(load))
+}
+})()
+</script>
+</body>
+</html>

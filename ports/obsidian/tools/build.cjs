@@ -1,0 +1,28 @@
+'use strict';
+const fs=require('node:fs');
+const path=require('node:path');
+const crypto=require('node:crypto');
+const here=path.resolve(__dirname,'..');
+const read=p=>fs.readFileSync(path.join(here,p),'utf8').replace(/\r\n/g,'\n');
+const bytes=fs.readFileSync(path.join(here,'vendor','hermes-office.js'));
+const blob=crypto.createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+if(blob!=='58dce5b50b6c6fc5660915f2fd865f24462bdc05')throw new Error('Wrong pinned Hermes renderer blob.');
+let office=bytes.toString('utf8').replace(/\r\n/g,'\n');
+const at=office.indexOf('\nfunction OfficePage');
+if(at<0)throw new Error('Renderer boundary not found.');
+office=office.slice(0,at).replace(/^import .*$/gm,'').replace(/^export /gm,'');
+function swap(a,b){const i=office.indexOf(a);if(i<0||office.indexOf(a,i+1)>=0)throw new Error('Pinned adapter boundary failed: '+a);office=office.slice(0,i)+b+office.slice(i+a.length);}
+swap("  function open(profile) {","  function open(profile) {\n    if (ctx.openDesk) { if(!shared)ctx.openDesk(profile);return }");
+swap("  function tvOpen(back) {","  function tvOpen(back) {\n    if (ctx.localOnly) {ctx.notice('This local office does not connect to external TV channels.');return}");
+swap("  function toggleShare() {","  function toggleShare() {\n    if(ctx.onShare){ctx.onShare(!shared);return}");
+swap("const sub = a.status === 'working' || a.status === 'blocked' ? ", "const sub = ctx.localOnly ? (a.status==='working'?'Running (board)':a.status==='blocked'?'Blocked (board)':a.status==='idle'?'On break (manual)':'No active card') : a.status === 'working' || a.status === 'blocked' ? ");
+swap("!shared && usageButton.style.display==='none' && el", "!ctx.localOnly && !shared && usageButton.style.display==='none' && el");
+swap("HQ only; other Hermes windows are not covered.", "HQ only; other Obsidian views are not covered.");
+swap("Select a desk to see the current task and recent activity.", "Select a desk to see its local Kanban assignments.");
+swap("Recap shows who needs help. Usage checks limits only on request. Insights shows shared work.", "Use the tabs above the office for Kanban, workflow insights, and Agentic Brain.");
+swap("Select the TV, pinball or ping pong.", "Play pinball or ping pong. The TV is an offline ambient display.");
+swap("const progress = steps ?", "const progress = ctx.localOnly ? '' : steps ?");
+office="module.exports=(document,window,host)=>{\nconst Image=window.Image,requestAnimationFrame=window.requestAnimationFrame.bind(window),cancelAnimationFrame=window.cancelAnimationFrame.bind(window);\n"+office+"\nreturn {mountOffice,brainGraph,brainLayout,brainFocusLayout};\n};\n";
+const local={core:read('core.js'),vault:read('vault.js'),office,plugin:read('plugin.js')};
+const payload="/* Generated via node tools/build.cjs; do not edit. */\n'use strict';\nconst __parts={\n"+Object.entries(local).map(([id,src])=>JSON.stringify(id)+":(module,exports,require)=>{\n"+src+"\n}").join(",\n")+"\n};\nconst __loaded={};\nfunction __get(id){if(!Object.hasOwn(__parts,id))throw Error('Unknown internal module: '+id);if(!__loaded[id]){const m=__loaded[id]={exports:{}};__parts[id](m,m.exports,name=>name.startsWith('./')?__get(name.slice(2)):require(name));}return __loaded[id].exports;}\nmodule.exports=__get('plugin');\n";
+fs.writeFileSync(path.join(here,'main.js'),payload);

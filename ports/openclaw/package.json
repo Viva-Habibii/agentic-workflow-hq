@@ -1,0 +1,30 @@
+{
+  "name": "agentic-workflow-hq-openclaw",
+  "version": "1.0.3",
+  "description": "Agentic Workflow HQ native OpenClaw Control UI plugin with private local Kanban fallback",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:check": "node scripts/build.mjs --check",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "files": [
+    "index.js",
+    "src",
+    "dist",
+    "scripts",
+    "README.md",
+    "LICENSE",
+    "openclaw.plugin.json"
+  ],
+  "openclaw": {
+    "extensions": [
+      "./index.js"
+    ]
+  }
+}
